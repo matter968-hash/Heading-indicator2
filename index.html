@@ -273,8 +273,6 @@
       const ln = createLine(0,0,x,y,cls); ln.setAttribute('class', (ln.getAttribute('class')||'') + ' ' + cls);
     });
   }
-  const placeLeftBtn = document.getElementById('placeLeft');
-  const placeRightBtn = document.getElementById('placeRight');
   if (placeLeftBtn)  placeLeftBtn.addEventListener('click', ()=> togglePreset('left'));
   if (placeRightBtn) placeRightBtn.addEventListener('click',()=> togglePreset('right'));
 
