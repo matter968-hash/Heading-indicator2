@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Aviation Heading Indicator</title>
+<link rel="apple-touch-icon" href="icons/icon-512.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Heading Indicator" />
+<meta name="theme-color" content="#0a0e17" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+  :root{--bg:#0b0f18;--panel:#12182a;--ring:#1f263a;--accent:#79e8ff;--accent2:#ffd166;--tick:#e6edf7;--tick-dim:#8291a9;--text:#e9eef9;--shadow:0 10px 30px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.04)}
+  html,body{height:100%;margin:0;background:#0a0e17;color:var(--text);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box}
+  .app{display:grid;grid-template-columns:1fr 360px;gap:18px;height:100%;padding:16px}
+  .instrument-wrap{display:grid;place-items:center;background:radial-gradient(800px 700px at 50% 30%,#0c1120 0%,#0a0f1a 60%,#0a0f1a 100%);border-radius:18px;box-shadow:var(--shadow);min-height:420px}
+  .panel{background:linear-gradient(180deg,#151c31 0%,var(--panel) 100%);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+  .title{font-size:18px;font-weight:800;margin:4px 0 10px}
+  .readout{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#0e1426;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .readout .value{font-variant-numeric:tabular-nums;font-size:42px;font-weight:900;letter-spacing:.02em}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;background:#0b1224;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .dial{width:min(94vmin,1100px);aspect-ratio:1/1;touch-action:none;cursor:grab}
+  .dial.drawing{cursor:crosshair}
+  button,input{border:none;background:#141b31;color:var(--text);padding:12px 14px;border-radius:14px;font-size:15px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  button{cursor:pointer;font-weight:800}
+  button:hover{box-shadow:inset 0 0 0 1px rgba(121,232,255,.6)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .range-row{display:grid;grid-template-columns:1fr 90px;gap:10px;align-items:center}
+  .note{color:#9fb0c7;font-size:12px}
+  .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#0c1222;padding:2px 6px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .lubber-line{stroke:var(--accent2);stroke-width:4;filter:drop-shadow(0 0 4px rgba(255,209,102,.55))}
+  .glass{pointer-events:none}
+  .section{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)}
+  @media(max-width:900px){.app{grid-template-columns:1fr;gap:0;padding:0}.instrument-wrap{min-height:calc(100dvh - 78px);border-radius:0}.panel{display:none}}
+  .mobile-toolbar{position:fixed;left:0;right:0;bottom:0;display:none;background:linear-gradient(180deg,#0f1628 0%, var(--panel) 100%);border-top:1px solid rgba(255,255,255,.08);grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));align-items:center;padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
+  .mobile-toolbar button{min-height:50px;border-radius:14px}
+  .readout-fab{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;background:#0d1528;border:1px solid rgba(255,255,255,.08);padding:8px 12px;border-radius:12px;box-shadow:var(--shadow);font-weight:900;letter-spacing:.02em;display:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="instrument-wrap">
+    <svg id="instrument" class="dial" viewBox="-600 -600 1200 1200" aria-label="Heading Indicator" role="img">
+      <defs>
+        <radialGradient id="bezelGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#0f1426"/>
+          <stop offset="60%" stop-color="#0b1224"/>
+          <stop offset="100%" stop-color="#070a12"/>
+        </radialGradient>
+        <filter id="innerShadow" x="-120%" y="-120%" width="340%" height="340%">
+          <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#000" flood-opacity="0.7"/>
+        </filter>
+      </defs>
+      <circle r="560" fill="url(#bezelGrad)" stroke="#263553" stroke-width="6"/>
+      <circle r="520" fill="#0a0f1a" stroke="#1b2233" stroke-width="2"/>
+      <g class="lubbers">
+        <line class="lubber-line" x1="0" y1="-470" x2="0" y2="-520" />
+        <polygon points="0,-540 12,-520 -12,-520" fill="var(--accent2)" />
+        <g transform="rotate(70)"><line class="lubber-line" x1="0" y1="-470" x2="0" y2="-520" /></g>
+        <g transform="rotate(90)"><line class="lubber-line" x1="0" y1="-470" x2="0" y2="-520" /></g>
+        <g transform="rotate(180)"><line class="lubber-line" x1="0" y1="-470" x2="0" y2="-520" /></g>
+        <g transform="rotate(270)"><line class="lubber-line" x1="0" y1="-470" x2="0" y2="-520" /></g>
+        <g transform="rotate(290)"><line class="lubber-line" x1="0" y1="-470" x2="0" y2="-520" /></g>
+      </g>
+      <g id="rose" transform="rotate(0)">
+        <circle r="500" fill="#0a1020" stroke="#3a425b" stroke-width="3"/>
+        <circle r="498" fill="none" stroke="#11182a" stroke-width="30"/>
+      </g>
+      <g id="drawLayer"></g>
+      <g class="glass" opacity=".5"><path d="M-520,-520 A520,520 0 0,1 520,-520 L 480,-480 A470,470 0 0,0 -480,-480 Z" fill="#ffffff0d"/></g>
+      <g filter="url(#innerShadow)"><circle r="26" fill="#0b0f19" stroke="#293149" stroke-width="3"/><circle r="8" fill="#79e8ff"/></g>
+    </svg>
+  </div>
+
+  <div class="readout-fab" id="mobileReadout">000°</div>
+  <div class="mobile-toolbar" id="mobileToolbar" aria-label="Controls">
+    <button id="btnDraw" aria-pressed="false">Draw</button>
+    <button id="btnLeft">Left</button>
+    <button id="btnRight">Right</button>
+    <button id="btnUndo">Undo</button>
+    <button id="btnClear">Clear</button>
+  </div>
+
+  <div class="panel">
+    <div class="title">Controls</div>
+    <div class="readout" aria-live="polite">
+      <div><div class="value" id="readout">000°</div><small>Magnetic heading</small></div>
+      <div class="pill"><span style="width:8px;height:8px;border-radius:999px;background:var(--accent2);"></span> Lubber lines</div>
+    </div>
+    <div class="range-row" style="margin-top:10px;">
+      <input type="range" id="range" min="0" max="359.9" step="0.1" value="0"/>
+      <input type="number" id="num" min="0" max="359.9" step="0.1" value="0"/>
+    </div>
+    <div class="section">
+      <div class="title" style="font-size:16px;">Drawing</div>
+      <div class="row"><label><input type="checkbox" id="drawMode"> Draw mode</label><span></span></div>
+      <div class="row" style="margin-top:6px;"><button id="undo">Undo</button><button id="clear">Clear</button></div>
+      <div class="row" style="margin-top:6px;"><button id="placeLeft">Left</button><button id="placeRight">Right</button></div>
+      <div class="note" style="margin-top:6px;">Click to start/end a line. Hold <span class="kbd">Shift</span> for 15° snap while drawing. Drag the dial to rotate (smooth).</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const svg = document.getElementById('instrument');
+  const rose = document.getElementById('rose');
+  const drawLayer = document.getElementById('drawLayer');
+  const readout = document.getElementById('readout');
+  const range = document.getElementById('range');
+  const num = document.getElementById('num');
+  const drawMode = document.getElementById('drawMode');
+  const undoBtn = document.getElementById('undo');
+  const clearBtn = document.getElementById('clear');
+  const placeLeftBtn = document.getElementById('placeLeft');
+  const placeRightBtn = document.getElementById('placeRight');
+  const mobileToolbar = document.getElementById('mobileToolbar');
+  const mobileReadout = document.getElementById('mobileReadout');
+  const btnDraw = document.getElementById('btnDraw');
+  const btnLeft = document.getElementById('btnLeft');
+  const btnRight = document.getElementById('btnRight');
+  const btnUndo = document.getElementById('btnUndo');
+  const btnClear = document.getElementById('btnClear');
+
+  let heading = 0, dragging = false, lastAngle = 0;
+  let drawing = false, tempLine = null; const drawn = [];
+  const DRAW_COLOR = '#ff9f1c', DRAW_WIDTH = 3;
+  const mod = (a,n)=>((a%n)+n)%n;
+
+  function updateUI(){
+    rose.setAttribute('transform', `rotate(${-heading})`);
+    rose.querySelectorAll('text[data-anchor="1"]').forEach(el=>{
+      const x = parseFloat(el.getAttribute('x'))||0;
+      const y = parseFloat(el.getAttribute('y'))||0;
+      el.setAttribute('transform', `rotate(${heading} ${x} ${y})`);
+    });
+    const t = ("000"+Math.round(mod(heading,360))).slice(-3)+"°";
+    const ro = document.getElementById('readout');
+    if (ro) ro.textContent = t; mobileReadout.textContent = t;
+    if (range) range.value = mod(heading,360).toFixed(1);
+    if (num)   num.value   = mod(heading,360).toFixed(1);
+  }
+  const setHeading = deg => { heading = mod(deg,360); updateUI(); };
+
+  (function buildRose(){
+    const frag = document.createDocumentFragment();
+    for (let deg=0; deg<360; deg++){
+      const rad = (deg-90)*Math.PI/180;
+      const is10 = deg%10===0, is5 = deg%5===0;
+      const len = is10?40:(is5?24:14);
+      const col = is10? 'var(--tick)' : (is5? '#9aa3b2':'var(--tick-dim)');
+      const x1=Math.cos(rad)*460, y1=Math.sin(rad)*460;
+      const x2=Math.cos(rad)*(460-len), y2=Math.sin(rad)*(460-len);
+      const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln.setAttribute('x1',x1.toFixed(2)); ln.setAttribute('y1',y1.toFixed(2));
+      ln.setAttribute('x2',x2.toFixed(2)); ln.setAttribute('y2',y2.toFixed(2));
+      ln.setAttribute('stroke',col); ln.setAttribute('stroke-width',is10?4:2); ln.setAttribute('stroke-linecap','round');
+      frag.appendChild(ln);
+      if (deg%30===0){
+        const lblR = 400, tx=Math.cos(rad)*lblR, ty=Math.sin(rad)*lblR + 10;
+        const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+        t.setAttribute('x',tx.toFixed(2)); t.setAttribute('y',ty.toFixed(2));
+        t.setAttribute('fill','var(--text)'); t.setAttribute('font-size','46'); t.setAttribute('font-weight','800');
+        t.setAttribute('text-anchor','middle'); t.setAttribute('dominant-baseline','middle'); t.setAttribute('data-anchor','1');
+        let label = String(deg).padStart(3,'0');
+        if (deg%90===0){ label = ({0:'N',90:'E',180:'S',270:'W'})[deg]; t.setAttribute('fill','var(--accent)'); t.setAttribute('font-size','60'); }
+        t.textContent = label; frag.appendChild(t);
+      }
+    }
+    for (let k=0;k<8;k++){
+      const deg=k*45; const rad=(deg-90)*Math.PI/180; const r1=470,r2=450,w=14;
+      const cx=Math.cos(rad)*r1, cy=Math.sin(rad)*r1; const nx=Math.cos(rad)*r2, ny=Math.sin(rad)*r2;
+      const left=rad-Math.PI/2, right=rad+Math.PI/2;
+      const xL=nx+Math.cos(left)*w, yL=ny+Math.sin(left)*w;
+      const xR=nx+Math.cos(right)*w, yR=ny+Math.sin(right)*w;
+      const tri=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      tri.setAttribute('points',`${cx.toFixed(2)},${cy.toFixed(2)} ${xL.toFixed(2)},${yL.toFixed(2)} ${xR.toFixed(2)},${yR.toFixed(2)}`);
+      tri.setAttribute('fill','#2b3754'); frag.appendChild(tri);
+    }
+    rose.appendChild(frag);
+  })();
+
+  function eventToSVGPoint(evt){
+    const e = evt.touches ? evt.touches[0] : evt;
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const ctm = svg.getScreenCTM(); if (!ctm) return {x:0,y:0};
+    const p = pt.matrixTransform(ctm.inverse());
+    return {x:p.x, y:p.y};
+  }
+  function clientToAngle(evt){
+    const p = eventToSVGPoint(evt);
+    return mod(Math.atan2(p.y, p.x) * 180/Math.PI + 90, 360);
+  }
+
+  function isMobileDrawing(){ return btnDraw && btnDraw.getAttribute('aria-pressed')==='true'; }
+  function onDown(e){
+    if (isMobileDrawing() || (drawMode && drawMode.checked)){
+      e.preventDefault();
+      const p = eventToSVGPoint(e);
+      if (!drawing){ drawing=true; tempLine=createLine(0,0,p.x,p.y,'user-temp'); }
+      else { drawing=false; if (tempLine){ tempLine.classList.remove('user-temp'); tempLine=null; } }
+      return;
+    }
+    e.preventDefault(); dragging = true; lastAngle = clientToAngle(e);
+  }
+  function onMove(e){
+    if (isMobileDrawing() || (drawMode && drawMode.checked)){
+      if (drawing && tempLine) updateTempLine(e); return;
+    }
+    if (!dragging) return;
+    const a = clientToAngle(e);
+    let d = a - lastAngle; if (d > 180) d -= 360; else if (d < -180) d += 360;
+    setHeading(heading - d);
+    lastAngle = a;
+  }
+  function onUp(){ dragging = false; }
+
+  svg.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+
+  svg.addEventListener('wheel', (e)=>{ if (isMobileDrawing() || (drawMode && drawMode.checked)) return; e.preventDefault(); setHeading(heading + (e.deltaY>0?0.2:-0.2)); }, {passive:false});
+
+  if (range) range.addEventListener('input', ()=> setHeading(parseFloat(range.value)||0));
+  if (num)   num.addEventListener('input',   ()=> setHeading(parseFloat(num.value)||0));
+
+  window.addEventListener('keydown', (e)=>{
+    if (isMobileDrawing() || (drawMode && drawMode.checked)){
+      if (e.key==='Escape'){ cancelTempLine(); if (btnDraw){ btnDraw.setAttribute('aria-pressed','false'); btnDraw.textContent='Draw'; } if (drawMode) drawMode.checked=false; }
+      return;
+    }
+    if (e.key==='ArrowLeft') setHeading(heading - (e.shiftKey?10:1));
+    else if (e.key==='ArrowRight') setHeading(heading + (e.shiftKey?10:1));
+  });
+
+  function createLine(x1,y1,x2,y2,cls){
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+    line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+    line.setAttribute('stroke','#ff9f1c');
+    line.setAttribute('stroke-width','3');
+    line.setAttribute('stroke-linecap','round');
+    line.setAttribute('opacity','0.95');
+    if (cls) line.classList.add(cls);
+    drawLayer.appendChild(line); drawn.push(line); return line;
+  }
+  function updateTempLine(e){
+    const p = eventToSVGPoint(e);
+    let x2=p.x, y2=p.y;
+    if (e.shiftKey){
+      const ang=Math.atan2(p.y,p.x), step=Math.PI/12, s=Math.round(ang/step)*step, r=Math.hypot(p.x,p.y);
+      x2=Math.cos(s)*r; y2=Math.sin(s)*r;
+    }
+    if (tempLine){ tempLine.setAttribute('x2',x2); tempLine.setAttribute('y2',y2); }
+  }
+  function cancelTempLine(){ if (tempLine && tempLine.parentNode) tempLine.parentNode.removeChild(tempLine); tempLine=null; drawing=false; }
+
+  if (undoBtn) undoBtn.addEventListener('click', ()=>{ const el = drawn.pop(); if (el && el.parentNode) el.parentNode.removeChild(el); });
+  if (clearBtn) clearBtn.addEventListener('click', ()=>{ drawn.splice(0,drawn.length); drawLayer.innerHTML=''; });
+
+  function togglePreset(side){
+    const cls = side==='left' ? 'preset-left' : 'preset-right';
+    const existing = [...drawLayer.querySelectorAll('line.'+cls)];
+    if (existing.length){ existing.forEach(n=>n.remove()); return; }
+    const base = [0,290,110];
+    const set  = (side==='right') ? base.map(a => (360 - a) % 360) : base.slice();
+    const r = 520;
+    set.forEach(deg=>{
+      const rad=(deg-90)*Math.PI/180; const x=Math.cos(rad)*r; const y=Math.sin(rad)*r;
+      const ln = createLine(0,0,x,y,cls); ln.setAttribute('class', (ln.getAttribute('class')||'') + ' ' + cls);
+    });
+  }
+  const placeLeftBtn = document.getElementById('placeLeft');
+  const placeRightBtn = document.getElementById('placeRight');
+  if (placeLeftBtn)  placeLeftBtn.addEventListener('click', ()=> togglePreset('left'));
+  if (placeRightBtn) placeRightBtn.addEventListener('click',()=> togglePreset('right'));
+
+  btnLeft.addEventListener('click', ()=> togglePreset('left'));
+  btnRight.addEventListener('click',()=> togglePreset('right'));
+  btnUndo.addEventListener('click', ()=>{ const el = drawn.pop(); if (el && el.parentNode) el.parentNode.removeChild(el); });
+  btnClear.addEventListener('click',()=>{ drawn.splice(0,drawn.length); drawLayer.innerHTML=''; });
+  btnDraw.addEventListener('click', ()=>{ const active = btnDraw.getAttribute('aria-pressed')==='true'; btnDraw.setAttribute('aria-pressed', active?'false':'true'); btnDraw.textContent = active ? 'Draw' : 'Drawing'; cancelTempLine(); });
+
+  function applyMobileUI(){ const isMobile = window.matchMedia('(max-width:900px)').matches; mobileToolbar.style.display = isMobile? 'grid':'none'; mobileReadout.style.display = isMobile? 'block':'none'; }
+  applyMobileUI(); window.addEventListener('resize', applyMobileUI);
+
+  setHeading(0);
+
+  // Register service worker for offline
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
